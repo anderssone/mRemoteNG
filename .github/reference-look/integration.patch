@@ -1,21 +1,21 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 3c12b919f6f130f098e69dd92ce9e64f0e76b8a9..b9ab44d8e00a6282b723829b44e551169ad5ae15 100644
+index 33c42f7c5650af3dc2af51f78ecdac2f35efcefc..bca4305e3510369ff82d2923c8145f5b9d9a74c4 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
+@@ -3,7 +3,11 @@ All notable changes to this project will be documented in this file.
  
  The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  ## [1.78.2]
 +### Added
 +- added an opt-in Catppuccin Mocha theme with Fluent icons, larger tree text and rows, compact Config text, and a stacked default sidebar
 +- added a theme-aware RDP connecting panel
-+### Fixed
-+- matched dotted connection-tree guides to the active theme border color
  ### Fixed
++- matched dotted connection-tree guides to the active theme border color
+ - fixed text in new RDP connections being drawn without anti-aliasing: new connections now default to font smoothing on and 32-bit color. The RDP client is told it is on a modem link so that the performance options are applied as set, so the old defaults (font smoothing off, 16-bit color) were applied too; existing connections keep their settings
  - fixed app hanging on exit when PuTTY never read the password pipe; the pipe now times out and its name is no longer guessable
  - fixed the default disk drive redirection for new RDP connections coming back as "All" after a restart when "Local" or "Custom" was chosen, and an error about it in the log at every start
 diff --git a/mRemoteNG/Connection/Protocol/RDP/RdpProtocol.cs b/mRemoteNG/Connection/Protocol/RDP/RdpProtocol.cs
-index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f05ec88bc7 100644
+index 027dd9529eb8dd5618756bd4d0ca30602b099083..df64a83638457c9c583970db0188cc456fda40f8 100644
 --- a/mRemoteNG/Connection/Protocol/RDP/RdpProtocol.cs
 +++ b/mRemoteNG/Connection/Protocol/RDP/RdpProtocol.cs
 @@ -3,9 +3,11 @@ using mRemoteNG.App;
@@ -36,9 +36,9 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
  using System.Diagnostics;
 +using System.Drawing;
  using System.IO;
+ using System.Linq;
  using System.Runtime.InteropServices;
- using System.Runtime.Versioning;
-@@ -35,6 +38,8 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -36,6 +39,8 @@ namespace mRemoteNG.Connection.Protocol.RDP
           */
  
          private MsRdpClient6NotSafeForScripting _rdpClient; // lowest version supported
@@ -47,7 +47,7 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
          protected virtual RdpVersion RdpProtocolVersion => RDP.RdpVersion.Rdc6;
          protected ConnectionInfo connectionInfo;
          protected Version RdpVersion;
-@@ -164,10 +169,19 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -192,10 +197,19 @@ namespace mRemoteNG.Connection.Protocol.RDP
              connectionInfo = InterfaceControl.Info;
              Runtime.MessageCollector.AddMessage(MessageClass.DebugMsg, $"Requesting RDP version: {connectionInfo.RdpVersion}. Using: {RdpProtocolVersion}");
              Control = CreateActiveXRdpClientControl();
@@ -69,15 +69,15 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
                  if (!InitializeActiveXControl()) return false;
  
                  RdpVersion = new Version(_rdpClient.Version);
-@@ -176,6 +190,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
- 
-                 SetRdpClientProperties();
+@@ -207,6 +221,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
+                 lock (LiveSessions)
+                     LiveSessions.Add(this);
  
 +                initialized = true;
                  return true;
              }
              catch (Exception ex)
-@@ -183,6 +198,48 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -214,6 +229,48 @@ namespace mRemoteNG.Connection.Protocol.RDP
                  Runtime.MessageCollector.AddExceptionStackTrace(Language.RdpSetPropsFailed, ex);
                  return false;
              }
@@ -126,7 +126,7 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
          }
  
          private bool InitializeActiveXControl()
-@@ -229,6 +286,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -260,6 +317,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
  
              try
              {
@@ -134,7 +134,7 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
                  _rdpClient.Connect();
                  base.Connect();
  
-@@ -236,6 +294,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -267,6 +325,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
              }
              catch (Exception ex)
              {
@@ -142,15 +142,15 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
                  Runtime.MessageCollector.AddExceptionStackTrace(Language.ConnectionOpenFailed, ex);
              }
  
-@@ -257,6 +316,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -291,6 +350,7 @@ namespace mRemoteNG.Connection.Protocol.RDP
+             lock (LiveSessions)
+                 LiveSessions.Remove(this);
  
-         public override void Close()
-         {
 +            DisposeConnectingPanel();
              try
              {
                  if (_rdpClient != null)
-@@ -1099,12 +1159,15 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -1133,12 +1193,15 @@ namespace mRemoteNG.Connection.Protocol.RDP
  
          private void RDPEvent_OnFatalError(int errorCode)
          {
@@ -166,7 +166,7 @@ index 5b9fd8e316ad03bda1f443c7d31af4231b8e15f5..e5672edbed2a7f195175e932c719c9f0
              const int UI_ERR_NORMAL_DISCONNECT = 0xB08;
              if (discReason != UI_ERR_NORMAL_DISCONNECT)
              {
-@@ -1130,11 +1193,14 @@ namespace mRemoteNG.Connection.Protocol.RDP
+@@ -1164,11 +1227,14 @@ namespace mRemoteNG.Connection.Protocol.RDP
  
          private void RDPEvent_OnConnecting()
          {
@@ -9905,7 +9905,7 @@ index 0000000000000000000000000000000000000000..c286454847806412fd08564d01879460
 +    }
 +}
 diff --git a/mRemoteNG/Themes/ThemeInfo.cs b/mRemoteNG/Themes/ThemeInfo.cs
-index 4715cde654bb09b1b849022e1076da2fc6f08cf2..d477ecc77a908f46edbb8d920555789691bf191d 100644
+index 4715cde654bb09b1b849022e1076da2fc6f08cf2..9acbed6303bf7963eb5452ce5acd70fc7e992cea 100644
 --- a/mRemoteNG/Themes/ThemeInfo.cs
 +++ b/mRemoteNG/Themes/ThemeInfo.cs
 @@ -1,5 +1,6 @@
@@ -9928,19 +9928,26 @@ index 4715cde654bb09b1b849022e1076da2fc6f08cf2..d477ecc77a908f46edbb8d9205557896
              };
  
              return clonedObj;
-@@ -156,6 +161,11 @@ namespace mRemoteNG.Themes
+@@ -156,6 +161,18 @@ namespace mRemoteNG.Themes
  
          public bool IsThemeBase { get; set; }
  
-+        [Browsable(false)] public bool UseFluentIcons { get; set; }
-+        [Browsable(false)] public bool UseComfortableSpacing { get; set; }
-+        [Browsable(false)] public Color IconColor { get; set; }
-+        [Browsable(false)] public Color DisabledIconColor { get; set; }
++        [Browsable(false)]
++        public bool UseFluentIcons { get; set; }
++
++        [Browsable(false)]
++        public bool UseComfortableSpacing { get; set; }
++
++        [Browsable(false)]
++        public Color IconColor { get; set; }
++
++        [Browsable(false)]
++        public Color DisabledIconColor { get; set; }
 +
          public bool IsExtendable { get; set; }
  
          public bool IsExtended { get; private set; }
-@@ -169,4 +179,4 @@ namespace mRemoteNG.Themes
+@@ -169,4 +186,4 @@ namespace mRemoteNG.Themes
              _theme.Extender.FloatWindowFactory = new MremoteFloatWindowFactory();
          }
      }
@@ -10600,10 +10607,10 @@ index 4f6b341eccf13153a4e8f46df0aca32cc635ff2d..b19346afe49badd412400dda4874b31a
              this.btnNew.Location = new System.Drawing.Point(86, 72);
              this.btnNew.Name = "btnNew";
 diff --git a/mRemoteNG/UI/Forms/frmMain.cs b/mRemoteNG/UI/Forms/frmMain.cs
-index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c09b6799d2 100644
+index 8fa6a7c8d9fa3ed54203811bb2a4c63abdf7a6a8..58499368d9794ee593ab682ba182be2267f21d22 100644
 --- a/mRemoteNG/UI/Forms/frmMain.cs
 +++ b/mRemoteNG/UI/Forms/frmMain.cs
-@@ -145,6 +145,7 @@ namespace mRemoteNG.UI.Forms
+@@ -146,6 +146,7 @@ namespace mRemoteNG.UI.Forms
          {
              _showFullPathInTitle = Properties.OptionsAppearancePage.Default.ShowCompleteConsPathInTitle;
              InitializeComponent();
@@ -10611,7 +10618,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
  
              Screen targetScreen = (Screen.AllScreens.Length > 1) ? Screen.AllScreens[1] : Screen.AllScreens[0];
  
-@@ -261,6 +262,11 @@ namespace mRemoteNG.UI.Forms
+@@ -262,6 +263,11 @@ namespace mRemoteNG.UI.Forms
  
              DockPanelLayoutLoader uiLoader = new(this, messageCollector);
              uiLoader.LoadPanelsFromXml();
@@ -10623,7 +10630,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
  
              LockToolbarPositions(Properties.Settings.Default.LockToolbars);
              Properties.Settings.Default.PropertyChanged += OnApplicationSettingChanged;
-@@ -430,10 +436,19 @@ namespace mRemoteNG.UI.Forms
+@@ -431,10 +437,19 @@ namespace mRemoteNG.UI.Forms
          private void ApplyTheme()
          {
              _themeManager.ApplyThemeToTitleBar(this);
@@ -10643,7 +10650,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
                  return;
              }
  
-@@ -455,6 +470,7 @@ namespace mRemoteNG.UI.Forms
+@@ -456,6 +471,7 @@ namespace mRemoteNG.UI.Forms
                  vsToolStripExtender.SetStyle(_quickConnectToolStrip, _themeManager.ActiveTheme.Version, _themeManager.ActiveTheme.Theme);
                  vsToolStripExtender.SetStyle(_externalToolsToolStrip, _themeManager.ActiveTheme.Version, _themeManager.ActiveTheme.Theme);
                  vsToolStripExtender.SetStyle(_multiSshToolStrip, _themeManager.ActiveTheme.Version, _themeManager.ActiveTheme.Theme);
@@ -10651,7 +10658,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
  
                  if (!_themeManager.ActiveAndExtended) return;
                  tsContainer.TopToolStripPanel.BackColor = _themeManager.ActiveTheme.ExtendedPalette.getColor("CommandBarMenuDefault_Background");
-@@ -926,7 +942,12 @@ namespace mRemoteNG.UI.Forms
+@@ -939,7 +955,12 @@ namespace mRemoteNG.UI.Forms
              pnlDock.Visible = false;
  
              AppWindows.TreeForm.Show(pnlDock, DockState.DockLeft);
@@ -10665,7 +10672,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
              AppWindows.ConfigForm.Activate();
              AppWindows.ErrorsForm.Show(pnlDock, DockState.DockBottomAutoHide);
              viewMenu._mMenViewErrorsAndInfos.Checked = true;
-@@ -1008,7 +1029,7 @@ namespace mRemoteNG.UI.Forms
+@@ -1021,7 +1042,7 @@ namespace mRemoteNG.UI.Forms
                  viewMenu._mMenViewMultiSshToolbar.Checked = false;
              }
  
@@ -10674,7 +10681,7 @@ index de8ec0beb086d46f671c366fadcaa70e387a5379..6a36b8e7267db6b61f9c1528b206a1c0
              {
                  viewMenu.TsQuickConnect.Visible = true;
                  viewMenu._mMenViewQuickConnectToolbar.Checked = true;
-@@ -1068,4 +1089,4 @@ namespace mRemoteNG.UI.Forms
+@@ -1081,4 +1102,4 @@ namespace mRemoteNG.UI.Forms
              Properties.OptionsRbac.Default.ActiveRole = "AdminRole";
          }
      }
@@ -11551,7 +11558,7 @@ index c9a633b85e028c385bead41de988343aaa853035..7b92a3eedd72f904cfcce96e60a91c25
              this.LaunchToolToolstripButton.Name = "LaunchToolToolstripButton";
              this.LaunchToolToolstripButton.Size = new System.Drawing.Size(66, 22);
 diff --git a/mRemoteNG/mRemoteNG.csproj b/mRemoteNG/mRemoteNG.csproj
-index 4ebd4629d9fc7f8b7bf1d52d40331ef3e70d4438..0fc5fe0df76c3448a03f75bce05a96203b156b53 100644
+index 2defcae092ff7a8b4cf47de97056c3dc4091572c..848d87ba06ea1607730e5968580bbdb6757324c2 100644
 --- a/mRemoteNG/mRemoteNG.csproj
 +++ b/mRemoteNG/mRemoteNG.csproj
 @@ -1,4 +1,4 @@
@@ -11561,7 +11568,7 @@ index 4ebd4629d9fc7f8b7bf1d52d40331ef3e70d4438..0fc5fe0df76c3448a03f75bce05a9620
    <PropertyGroup>
      <Platforms>x64;arm64</Platforms>
 @@ -565,6 +565,10 @@
-     <PackageReference Update="chromiumembeddedframework.runtime.win-arm64" Version="156.0.30" />
+     <PackageReference Update="chromiumembeddedframework.runtime.win-arm64" Version="158.0.7" />
    </ItemGroup>
    <ItemGroup>
 +    <EmbeddedResource Include="Themes\FluentIcons\icons.zip" LogicalName="mRemoteNG.Themes.FluentIcons.zip" />
@@ -11571,6 +11578,41 @@ index 4ebd4629d9fc7f8b7bf1d52d40331ef3e70d4438..0fc5fe0df76c3448a03f75bce05a9620
      <Service Include="{508349b6-6b84-4df5-91f0-309beebad82d}" />
    </ItemGroup>
    <PropertyGroup Condition="'$(Platform)'=='x64'">
+diff --git a/mRemoteNGDocumentation/themes.rst b/mRemoteNGDocumentation/themes.rst
+index 144c0fbdd519f726002b77aad63d9d1b6bf71342..a9d352778ca08f096746e1a949511ea954e572b3 100644
+--- a/mRemoteNGDocumentation/themes.rst
++++ b/mRemoteNGDocumentation/themes.rst
+@@ -12,6 +12,7 @@ enabled by choosing another theme rather then the default (vs2015light) one.
+ .. toctree::
+    :maxdepth: 1
+ 
++   themes/catppuccinMocha.rst
+    themes/darculaNG.rst
+    themes/vs2012Blue.rst
+    themes/vs2012Dark.rst
+@@ -28,4 +29,4 @@ enabled by choosing another theme rather then the default (vs2015light) one.
+ 
+ .. warning::
+ 
+-	In order for the theme to load, mRemoteNG needs to be restarted
+\ No newline at end of file
++	In order for the theme to load, mRemoteNG needs to be restarted
+diff --git a/mRemoteNGDocumentation/themes/catppuccinMocha.rst b/mRemoteNGDocumentation/themes/catppuccinMocha.rst
+new file mode 100644
+index 0000000000000000000000000000000000000000..df606e26860926b4c328fc56d85e02b9ce655588
+--- /dev/null
++++ b/mRemoteNGDocumentation/themes/catppuccinMocha.rst
+@@ -0,0 +1,10 @@
++Catppuccin Mocha
++================
++
++Catppuccin Mocha is a dark theme with mauve Fluent icons, muted connection tree
++guides, taller connection rows, and compact Config text.
++
++To enable it, open :menuselection:`File --> Options --> Theme`, select
++**Catppuccin Mocha**, click **OK**, and restart mRemoteNG.
++
++To switch back, select a different theme in the same menu and restart.
 diff --git a/mRemoteNGTests/Themes/FluentAppearanceTests.cs b/mRemoteNGTests/Themes/FluentAppearanceTests.cs
 new file mode 100644
 index 0000000000000000000000000000000000000000..833bd418ca699a6737630585896d61b5e9b132b4

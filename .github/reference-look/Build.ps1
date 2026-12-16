@@ -14,6 +14,8 @@ New-Item -ItemType Directory -Force -Path $ResultsRoot | Out-Null
 $record = [ordered]@{
     variant = $Variant
     baseCommit = $env:BASE_COMMIT
+    prCommit = $env:PR_COMMIT
+    sourceTree = $null
     workflowCommit = $env:GITHUB_SHA
     workflowRun = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
     sdkVersion = $SdkVersion
@@ -52,6 +54,13 @@ try {
         Invoke-Logged git @('apply', $patchPath) 'patch-apply.log'
     }
     Invoke-Logged git @('add', '--all') 'source-stage.log'
+    $record.sourceTree = (& git write-tree).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Could not write the staged source tree.' }
+    $expectedTree = if ($Variant -eq 'appearance') { $env:PR_TREE } else { (& git rev-parse 'HEAD^{tree}').Trim() }
+    if ($LASTEXITCODE -ne 0 -or $record.sourceTree -ne $expectedTree) {
+        throw "Staged source tree $($record.sourceTree) did not match $expectedTree."
+    }
+    Write-Host "Validated $Variant source tree $($record.sourceTree) for PR commit $env:PR_COMMIT."
     Invoke-Logged git @('diff', '--cached', '--stat', 'HEAD') 'source-diff-stat.log'
     Invoke-Logged git @('diff', '--cached', '--binary', 'HEAD') 'applied-source.diff'
 

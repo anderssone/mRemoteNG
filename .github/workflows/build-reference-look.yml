@@ -7,7 +7,9 @@ permissions:
   contents: read
 
 env:
-  BASE_COMMIT: 0ba3873bfedc6cea7f8afb4dc9411bc2e34874a7
+  BASE_COMMIT: 6584eafcc5e22a37f90cdfa03fc96da4d9733bc4
+  PR_COMMIT: 13a4532564bd906f23e1f6102de40a593abecbbf
+  PR_TREE: 31ad2eb0d024b06d92980c6112a654c2b58bb5ab
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
 
